@@ -7,23 +7,23 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Documentation-222222?logo=githubpages&logoColor=white)](https://ohara-lab-su.github.io/teaching_manager/ja/)
 [![Ohara Lab](https://img.shields.io/badge/Ohara%20Lab-Home-4B5563?logo=homeassistant&logoColor=white)](https://ohara-lab-su.github.io/)
 
-**Version 0.2.0** — ロボット位置のティーチングとP変数のJSON管理を行うPythonパッケージ／PySide6 GUI。
+**Version 0.2.1** — ロボット位置のティーチングとP変数のJSON管理を行うPythonパッケージ／PySide6 GUI。
 
-## 機能
+## 0.2 系の設計
 
-Teaching Manager は、起動例が作った制御実体または同期 DeviceProxy を受け取り、共通の GUI で現在位置の取得、P 番号への教示、JSON の読み込み・書き出しを行います。
+Teaching Manager は、GUI で教示した P 番号を実験プログラムから同じ意味で使うための Python パッケージです。0.1.4 の同梱 UR 例では、現在位置の取得先と教示点を保存する GUI が別々のデータを持っていました。0.2.0 は、起動時に選んだ制御実体が教示点を管理し、GUI と実験プログラムがその教示点を共有する構成へ移行しました。ファイルの所在と装置接続の責任が変わるため、0.1 系から 0.2 系に進めています。
 
-- **COBOTTA** は装置側の P 変数と GUI 側の JSON の両方を扱います。教示・0クリアは指定した P 点を装置側に書き込み、読み戻します。終了時に「保存」を選ぶと、一覧中の変更点を装置側に同期してから、一覧を既定の JSON に保存します。手動で JSON を書き出すこともできます。
-- **UR の同梱例**は、直結と遠隔の両方で現在位置を取得し、教示点を `UrCtrl` に書き込みます。直結では手元の `UrCtrl`、遠隔ではサーバーの `UrCtrl` が自身の YAML の `ROBOT_VAR_FILE` に保存します。GUI で運用先の変更はできず、任意の場所への書き出しには「教示点をJSONにエクスポート」を使います。
-- **機器が教示点を管理する構成**では、起動例から `run_teaching_gui(..., methods=...)` に操作のメソッド名を渡します。[Python API](docs/ja/python_api.md)
+- **サーバー・クライアント**では、サーバーが起動時の設定で教示点を管理し、GUI は同期 DeviceProxy で同じ操作を呼びます。
+- **ローカルで DeviceClass を使う場合**は、GUI の起動例が制御実体を生成します。その実体が自身の設定を使い、サーバー構成と同じ教示操作を扱います。
+- **GUI が単独で保存する場合**は、起動時の `json_file` が保存先です。省略時は初回保存でフォルダを選びます。Python から JSON だけを扱う場合は `RobotVarManager` を利用できます。
 
-Python から保存済み変数を使う場合は、`RobotVarManager.load()` で JSON を全件読み、`list_vars()` とキー参照で値を取得します。欠番を埋める必要はありません。 [Python API](docs/ja/python_api.md)
+0.2.1 では、GUI の保存ボタンが制御実体の設定済み JSON に書き込み、その絶対パスを表示します。制御クラスに組み込む教示の実装と保存状態は TM の `TeachingData` が管理します。UR では、教示した P10 を同じ `UrCtrl` の `move("P10")` から参照できます。同梱 COBOTTA 例では、従来の装置側 P 変数と終了時の JSON 保存を扱います。 [設計と構成](docs/ja/overview.md) · [教示点の保存](docs/ja/storage.md)
 
 ## 起動
 
-使用する装置のパッケージ、`PySide6`、`x_logger` を用意し、リポジトリ直下から機種・接続方式に対応する一つの起動例を実行します。直結では対象装置のサーバーを停止します。クライアント版は稼働中のサーバーを使います。
+`teaching_manager` と使用する装置のパッケージ、`PySide6`、`x_logger` を同じ Python 環境に用意し、リポジトリ直下から機種・接続方式に対応する一つの起動例を実行します。直結では対象装置のサーバーを停止します。クライアント版は稼働中のサーバーを使います。
 
-| 装置 | 直結 | 遠隔クライアント |
+| 装置 | 直結 | クライアント |
 | --- | --- | --- |
 | COBOTTA | [teaching_cobotta_gui_local.py](example/teaching_cobotta_gui_local.py) | [teaching_cobotta_gui_client.py](example/teaching_cobotta_gui_client.py) |
 | UR | [teaching_ur_gui_local.py](example/teaching_ur_gui_local.py) | [teaching_ur_gui_client.py](example/teaching_ur_gui_client.py) |

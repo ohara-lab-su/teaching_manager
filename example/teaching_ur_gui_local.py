@@ -25,13 +25,14 @@ def main() -> int:
         return run_teaching_gui(
             robot,
             "UrCtrl",
-            config.ROBOT_VAR_FILE,
             logger=logger,
             methods={
                 "current": "get_current_position",
                 "read_all": "get_all_var",
                 "read": "get_P",
                 "write": "set_P",
+                "save": "save_robot_vars",
+                "get_save_path": "get_teaching_data_save_path",
                 "delete": "delete_teaching_points",
             },
         )

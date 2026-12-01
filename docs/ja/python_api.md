@@ -7,18 +7,18 @@
 ```python
 from teaching_manager.robot_var_manager import RobotVarManager
 
-manager = RobotVarManager(autosave=False, autoload=False)
+manager = RobotVarManager(filename="positions.json", autoload=True)
 manager.set_var("P", 10, [1, 2, 3, 4, 5, 6, -1], save=False)
 print(manager.get_var("P", 10))
 print(manager.get_var("P10"))
 print(manager.list_vars())
-manager.save("positions.json")
-manager.load("positions.json")
+manager.save()
+manager.load()
 manager.delete_var("P", 10)
 ```
 
 `set_vars("P", 10, 12, value=[...])` で範囲登録できます。`get_var` の未登録時の既定値は `False` です。
-`RobotVarManager.save/load` はマネージャーの全変数を対象にします。TeachingModelのJSONはP変数だけを対象にします。
+`RobotVarManager.save/load` はファイルの全変数を対象にします。GUI の一覧は P 点を表示します。
 
 `list_vars()` が返すキーを使い、`{key: manager[key] for key in manager.list_vars()}` で現在のキャッシュの全件を取得できます。例えば `P100` と `P1000` が保存されていれば、その二件が対象です。欠番は一覧に入りません。
 
@@ -28,9 +28,11 @@ manager.delete_var("P", 10)
 
 `RobotVarManager` は変数名と値、JSON の全件読み書きを扱います。キャッシュに登録されたキーを列挙する `list_vars()` と、値を読む `manager[key]` が全件取得の基本です。一点の取得・更新・削除には `get_var()`、`set_var()`、`delete_var()` を使います。
 
-番号・単位・座標の形式を決めるのは機器の制御クラスです。指定した点だけ変更して保存する場合は、キャッシュを更新した後、マネージャーが現在の全変数を同じ JSON に書きます。`set_var(..., save=True)` での保存失敗は呼び出し元に伝わり、その時点でキャッシュの更新は済んでいます。`save()` は既存ファイルを直接開くので、書き出し中に失敗した場合のファイル復元は保証しません。
+番号・単位・座標の形式を決めるのは機器の制御クラスです。指定した一点を保存するときは、マネージャーがその変更を反映した全変数を同じ JSON に書きます。`set_var(..., save=True)` では保存に成功してからキャッシュを更新します。失敗時は元の値を保持し、例外を呼び出し元に伝えます。`save()` は同じフォルダで JSON を完成させてから既存ファイルを置き換えます。
 
-## TeachingModel / Controller：保存先切り替え
+制御クラスに教示機能を組み込むときは、`TeachingData` に制御インスタンスと設定済みの JSON パスを渡します。`teach()` はそのインスタンスの `get_current_position()` または `get_current_angle()` を呼び、教示データを登録します。装置内部への書き込みが必要な種別は `robot_writers` に制御クラスの書き込みメソッドを指定します。装置への書き込みを先に実行し、成功後に JSON を更新します。書き込み後に JSON 保存が失敗した場合、装置側の値はすでに更新されています。保存先、一覧、指定した P 点の削除、未保存分の書き出しは TM が管理します。
+
+## TeachingModel と Controller から JSON を使う
 
 ```python
 from teaching_manager.robot_var_manager import RobotVarManager
@@ -56,7 +58,7 @@ controller.save_file("backup.json")  # 表示データを任意JSONへ保存
 
 `get_current_position()` は、Teaching Manager と接続先が共有する教示用の現在位置取得 I/F です。メソッドを直接記述する呼び出しと、名前を実行時に解決する呼び出しで契約は共通です。既存 API に別名を使う場合も、引数なしで教示に使える座標を返すメソッドを指定します。
 
-`run_teaching_gui(robot, device_name, json_file, logger=None, *, methods=None)` の `methods` に、起動例から接続オブジェクトのメソッド名を文字列で指定できます。`current` の既定は `get_current_position` です。接続先が教示点を管理する場合は、`read_all`、`read`、`write` の三つをまとめて指定します。
+`run_teaching_gui(robot, device_name, json_file=None, logger=None, *, methods=None)` の `methods` に、起動例から接続オブジェクトのメソッド名を文字列で指定できます。`current` の既定は `get_current_position` です。接続先が教示点を管理する場合は、`read_all`、`read`、`write` の三つをまとめて指定します。
 
 | キー | 呼び出しと戻り値 |
 | --- | --- |
@@ -64,5 +66,7 @@ controller.save_file("backup.json")  # 表示データを任意JSONへ保存
 | `read_all` | 引数なしで呼び、変数名と値の辞書を返す。GUI は起動時に一度呼び、存在する P 点をすべて表示する。 |
 | `read` | P 番号を渡し、指定点の座標を取得する。 |
 | `write` | P 番号と座標を渡し、成功時に `True` を返す。成功後は `read` で同じ一点を読み戻す。 |
+| `save` | 引数を取らず、接続先の設定済み JSON に現在の変数を保存し、成功時に `True` を返す。 |
+| `delete` | P 番号のリストを受け取り、指定した点を削除する。成功時は `True`。 |
 
-保存は接続先の制御クラスが担います。クライアントでは同期 DeviceProxy を渡します。`methods` を省略した場合は従来の動作になります。
+`save` を渡すと、GUI の保存ボタンは制御実体の設定で保存します。`get_save_path` に引数なしで保存先の絶対パスを返すメソッド名を指定すると、保存成功後にそのパスを表示します。`delete` は指定した番号を削除できる機器で指定します。クライアントでは同期 DeviceProxy を渡します。保存先の決め方は [教示点の保存](storage.md) を参照してください。

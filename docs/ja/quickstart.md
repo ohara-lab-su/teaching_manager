@@ -1,27 +1,35 @@
 # 導入・起動
 
-`PySide6`、`x_logger`、対象の装置パッケージ（`cobotta2` または `ur`）を用意します。リポジトリ直下で用途に合う一行を実行します。
+`teaching_manager`、`PySide6`、`x_logger` と、使う起動例に対応する装置パッケージを同じ Python 環境に用意します。以下では TM のリポジトリ直下から実行します。
 
-直結版は対象装置のサーバーを停止した状態で実行します。COBOTTA は `CobottaCtrl` を b-CAP で、UR は `UrCtrl` を使います。
+## サーバーとクライアント
 
-```bash
-python example/teaching_cobotta_gui_local.py
-python example/teaching_ur_gui_local.py
-```
-
-遠隔クライアント版は装置サーバーを先に起動し、GUI 側 YAML の `SERVER_IP` と `SERVER_PORT` をそのサーバーに合わせます。
+装置サーバーを起動してから、クライアント側の YAML の `SERVER_IP`、`SERVER_PORT` を合わせます。UR の場合は、サーバーを起動する側の YAML で `USE_TEACHING_MANAGER: true` と `ROBOT_VAR_FILE` を設定します。
 
 ```bash
-python example/teaching_cobotta_gui_client.py
 python example/teaching_ur_gui_client.py
+python example/teaching_cobotta_gui_client.py
 ```
 
-| 装置 | 既定の YAML | 教示先 |
-| --- | --- | --- |
-| COBOTTA | `example/config_cobotta3_server5.yaml` | 装置側 P 変数。終了時に保存を選ぶと、同期後に GUI 側の `example/robot_positions.json` にも保存 |
-| UR | `example/ur_server.yaml` | `UrCtrl` を生成する側の YAML にある `ROBOT_VAR_FILE` |
+## ローカルで DeviceClass を使う
 
-直結の機器アドレスは COBOTTA が `COBOTTA_IP`、UR が `ROBOT_IP` です。UR の `USE_TEACHING_MANAGER: true` と `ROBOT_VAR_FILE` は、直結なら手元、遠隔ならサーバーの設定に指定します。 [保存のタイミングと終了時の動作](storage.md)
+対象装置のサーバーを停止して、その装置に対応する起動例を実行します。UR の `ROBOT_IP`、`USE_TEACHING_MANAGER`、`ROBOT_VAR_FILE` はこの起動例の設定に指定します。COBOTTA の機器アドレスは `COBOTTA_IP` です。
+
+```bash
+python example/teaching_ur_gui_local.py
+python example/teaching_cobotta_gui_local.py
+```
+
+| 同梱起動例 | GUI 起動例が読む YAML |
+| --- | --- |
+| UR | `example/ur_server.yaml` |
+| COBOTTA | `example/config_cobotta3_server5.yaml` |
+
+UR 例でサーバー・ローカル双方の保存ボタンを使うには、`save_robot_vars()` を公開した UR が必要です。保存先の判断は [教示点の保存](storage.md) を参照してください。
+
+## GUI がファイルを管理する単独起動
+
+Python から `run_teaching_gui()` を呼ぶ場合、`json_file` で使用する JSON を指定できます。フォルダを初回保存時に選ぶ場合は省略します。GUI を使わない利用方法は [Python API の使い方](python_api.md) を参照してください。
 
 ## Pages のビルド
 

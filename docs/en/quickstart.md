@@ -1,27 +1,35 @@
 # Installation and launch
 
-Install `PySide6`, `x_logger`, and the device package (`cobotta2` or `ur`). Run one of the following commands from the repository root.
+Make `teaching_manager`, `PySide6`, `x_logger`, and the device package used by your example available in the same Python environment. Run the following commands from the Teaching Manager repository root.
 
-For direct operation, stop the server for that device. COBOTTA uses `CobottaCtrl` over b-CAP and UR uses `UrCtrl`.
+## Server and client
 
-```bash
-python example/teaching_cobotta_gui_local.py
-python example/teaching_ur_gui_local.py
-```
-
-For remote operation, start the device server first. Set `SERVER_IP` and `SERVER_PORT` in the GUI-side YAML to match it.
+Start the device server, then set `SERVER_IP` and `SERVER_PORT` in the client YAML to match it. For UR, set `USE_TEACHING_MANAGER: true` and `ROBOT_VAR_FILE` in the YAML that starts the server.
 
 ```bash
-python example/teaching_cobotta_gui_client.py
 python example/teaching_ur_gui_client.py
+python example/teaching_cobotta_gui_client.py
 ```
 
-| Device | Default YAML | Teaching storage |
-| --- | --- | --- |
-| COBOTTA | `example/config_cobotta3_server5.yaml` | Device-side P variables. Saving on exit also writes `example/robot_positions.json` on the GUI computer after synchronization. |
-| UR | `example/ur_server.yaml` | `ROBOT_VAR_FILE` from the YAML used to create `UrCtrl`. |
+## Local DeviceClass
 
-For direct operation, set `COBOTTA_IP` for COBOTTA or `ROBOT_IP` for UR. Set `USE_TEACHING_MANAGER: true` and `ROBOT_VAR_FILE` in the UR configuration on the local computer for direct operation or on the server for remote operation. [Storage and exit behavior](storage.md)
+Stop the server for the device and run the corresponding local launcher. Set `ROBOT_IP`, `USE_TEACHING_MANAGER`, and `ROBOT_VAR_FILE` in the UR launcher's configuration. COBOTTA uses `COBOTTA_IP` for the device address.
+
+```bash
+python example/teaching_ur_gui_local.py
+python example/teaching_cobotta_gui_local.py
+```
+
+| Bundled launchers | YAML read by the GUI launcher |
+| --- | --- |
+| UR | `example/ur_server.yaml` |
+| COBOTTA | `example/config_cobotta3_server5.yaml` |
+
+The UR Save button requires a UR version exposing `save_robot_vars()` in both local and server use. See [Teaching-point storage](storage.md) to determine where the points are saved.
+
+## Standalone GUI-owned storage
+
+When calling `run_teaching_gui()` from Python, supply `json_file` to select the JSON file, or omit it to select a folder on the first save. See [Python API usage](python_api.md) for use without a GUI.
 
 ## Building Pages
 
