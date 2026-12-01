@@ -1,11 +1,11 @@
 # JSON storage, robot synchronization, and shutdown
 
-The table describes the bundled examples, which omit `methods`.
+The table describes the behavior when the launcher omits `methods`, as the bundled COBOTTA examples do.
 
 | Operation          | CobottaCtrl               | Other devices         |
 |--------------------|---------------------------|-----------------------|
 | Startup            | Read robot P variables    | Load JSON             |
-| Current position   | DeviceProxy               | DeviceProxy           |
+| Current position   | Read from device          | Read from device      |
 | Teaching           | Write robot and read back | Update JSON           |
 | Clear              | Write robot and read back | Update JSON           |
 | Remove from list   | Keep robot value          | Also remove from JSON |
@@ -46,4 +46,4 @@ Saving on exit synchronizes changed displayed values to Cobotta, then writes the
 the display are not deleted from the robot. A communication or file error may leave partial changes; back up important
 coordinates before overwriting them.
 
-When the launcher supplies `methods` to use device-managed points, the GUI loads all points at startup and the device saves teaching and clear operations. The GUI can export a separate copy.
+When the launcher supplies `methods` to use device-managed points, the GUI loads all points at startup and the device saves teaching and clear operations. The controller's startup settings fix the active JSON location and the GUI disables its JSON load button. Export writes a separate copy of the P points on the GUI computer.

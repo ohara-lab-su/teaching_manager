@@ -191,12 +191,16 @@ class TeachingModel:
         return str(self._filename)
 
     def load_file(self, filename: str | None = None) -> None:
-        """JSONを読み取って表示状態を更新する。ロボットへは書き込まない。
+        """GUI が教示点を管理する構成で JSON を読み、表示状態を更新する。
+
+        接続先が教示点を管理する構成の一覧は read_device_points() で取得する。
 
         Args:
             filename: 読み込むJSONファイル。省略時はデフォルトファイル。
                 任意ファイルを選んでも保存先のデフォルト設定は変更しない。
         """
+        if self.uses_point_methods:
+            raise ValueError("教示点は接続先から読み込んでください")
         path = self._filename
         if filename is not None:
             path = Path(filename)
@@ -308,7 +312,8 @@ class TeachingModel:
     ) -> None:
         """現在画面に表示しているP変数をJSONへ保存する。
 
-        ロボットには書き込まない。読み取り結果がない場合は既存ファイルを
+        接続先が教示点を管理する場合は、運用 JSON とは別のファイルへ
+        表示中の P 点をエクスポートする。読み取り結果がない場合は既存ファイルを
         空のデータで上書きしない。保存成功後にだけ表示元を更新する。
         """
         values = self._positions if data is None else data

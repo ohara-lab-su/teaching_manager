@@ -7,16 +7,16 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Documentation-222222?logo=githubpages&logoColor=white)](https://ohara-lab-su.github.io/teaching_manager/en/)
 [![Ohara Lab](https://img.shields.io/badge/Ohara%20Lab-Home-4B5563?logo=homeassistant&logoColor=white)](https://ohara-lab-su.github.io/index.en.html)
 
-**Version 0.1.4**
+**Version 0.2.0**
 
-Device-specific launchers supply a synchronous DeviceProxy to the shared GUI for position retrieval and teaching. Python applications can use `RobotVarManager` independently to manage JSON data.
+Device-specific launchers supply a device instance or synchronous DeviceProxy to the shared GUI for position retrieval and teaching. Python applications can use `RobotVarManager` independently to manage JSON data.
 
 ## Storage behavior
 
-Teaching Manager uses the DeviceProxy supplied by a launcher. Its shared GUI reads the current position, teaches numbered P points, and imports or exports JSON.
+Teaching Manager uses the device instance or synchronous DeviceProxy supplied by a launcher. Its shared GUI reads the current position, teaches numbered P points, and imports or exports JSON.
 
 - **COBOTTA** uses both device-side P variables and a JSON file on the GUI computer. Teaching and clearing write and read back the selected point. Choosing Save on exit synchronizes changed points that are still listed, then writes the displayed list to the default JSON file. You can also export the list manually.
-- **The bundled UR example** reads the current position through DeviceProxy and stores taught points in `JSON_FILE` on the GUI computer. The UR control instance has its own `ROBOT_VAR_FILE`. Teaching in this GUI leaves the control instance’s P points unchanged.
+- **The bundled UR examples** read the current position and write points through `UrCtrl`. The local `UrCtrl` in direct mode or the server's `UrCtrl` in remote mode stores the points at `ROBOT_VAR_FILE` from its YAML. The active storage location is locked in the GUI. Use the export button to write a separate JSON copy to a location of your choice.
 
 ## Main functions
 

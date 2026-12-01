@@ -83,7 +83,7 @@ class TeachingController:
         return self._model.json_filename
 
     def load_file(self, filename: str | None = None) -> None:
-        """指定したJSONを読み込む。省略時はデフォルトファイルを使う。"""
+        """GUI が教示点を管理する場合に JSON を読み込む。"""
         self._model.load_file(filename)
 
     def save_file(self, filename: str | None = None) -> None:

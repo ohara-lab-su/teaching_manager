@@ -1,7 +1,4 @@
-"""P座標ティーチングGUIの起動例。
-
-機種ごとの DeviceProxy を生成し、共通の教示画面を起動する。
-"""
+"""既存の UR サーバーを同期 DeviceProxy で使うティーチング GUI。"""
 
 import logging
 import sys
@@ -18,15 +15,7 @@ from x_logger import XLogger
 # UR の接続設定は、この起動スクリプトと同じディレクトリから読む。
 CONFIG_FILE = EXAMPLE_DIR / "ur_server.yaml"
 
-# JSONの既定値。フォルダとファイル名の両方を変更できる。
-# 相対パスを指定した場合も、起動スクリプトの場所を基準に解決する。
-JSON_FILE = "robot_positions.json"
 #######################################################
-
-JSON_PATH = Path(JSON_FILE)
-if not JSON_PATH.is_absolute():
-    JSON_PATH = EXAMPLE_DIR / JSON_PATH
-JSON_FILE = str(JSON_PATH.resolve())
 
 # httpx のログを WARNING レベル以上にする（INFO を抑制）
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -48,9 +37,22 @@ def main() -> int:
         logger=logger,
         async_mode=False,
     )
-    # robot = None  # 未接続でGUIの読み取り表示を確認する場合
-
-    return run_teaching_gui(robot, device_name, JSON_FILE, logger=logger)
+    try:
+        return run_teaching_gui(
+            robot,
+            device_name,
+            config.ROBOT_VAR_FILE,
+            logger=logger,
+            methods={
+                "current": "get_current_position",
+                "read_all": "get_all_var",
+                "read": "get_P",
+                "write": "set_P",
+                "delete": "delete_teaching_points",
+            },
+        )
+    finally:
+        robot.close()
 
 
 if __name__ == "__main__":

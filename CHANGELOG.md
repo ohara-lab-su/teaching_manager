@@ -7,6 +7,15 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Documentation-222222?logo=githubpages&logoColor=white)](https://ohara-lab-su.github.io/teaching_manager/en/)
 [![Ohara Lab](https://img.shields.io/badge/Ohara%20Lab-Home-4B5563?logo=homeassistant&logoColor=white)](https://ohara-lab-su.github.io/index.en.html)
 
+## [0.2.0]
+
+- Added separate direct and remote GUI launchers for both UR and COBOTTA. The direct launchers create device instances. The remote launchers use synchronous DeviceProxy with an existing server.
+
+- The shared GUI can close while the initial read is still waiting for a response.
+- Closing the shared GUI again while it saves on exit no longer opens another prompt. The window closes after a successful save and displays an error if saving fails.
+- Disabled loading a separate JSON into the GUI when the connected controller owns the taught points. Teaching saves through the controller, and the GUI labels local output as an export.
+- Updated the bundled UR launcher to load all taught points and update individual points through synchronous DeviceProxy. The server's startup YAML determines the active JSON.
+
 ## [0.1.4]
 
 - Document how to retrieve all JSON entries and read sparse P point numbers through the existing variable-management API.

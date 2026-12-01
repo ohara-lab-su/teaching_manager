@@ -7,6 +7,15 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Documentation-222222?logo=githubpages&logoColor=white)](https://ohara-lab-su.github.io/teaching_manager/ja/)
 [![Ohara Lab](https://img.shields.io/badge/Ohara%20Lab-Home-4B5563?logo=homeassistant&logoColor=white)](https://ohara-lab-su.github.io/)
 
+## [0.2.0]
+
+- UR と COBOTTA の GUI 起動例を直結版と遠隔クライアント版の四本に分けた。直結は機種の制御実体を生成し、遠隔は同期 DeviceProxy で既存サーバーを使う。
+
+- 初期読込の応答が戻らない場合も、× で共通 GUI を終了できるようにした。
+- 共通 GUI の終了時保存中に × を押しても、保存確認を重ねて表示しない。保存が成功したら閉じ、失敗したらエラーを表示する。
+- 接続先が教示点を管理する場合、別の JSON を画面へ読み込むボタンを無効にした。教示点は設定済みの接続先に保存し、手元への書き出しはエクスポートとして明示した。
+- UR の同梱起動例を、同期 DeviceProxy 経由で教示点の全件取得・個別更新を行う構成に変更した。運用 JSON はサーバー起動時の YAML で決まる。
+
 ## [0.1.4]
 
 - 日英 README と Pages に、既存の変数管理 API で JSON の全件と欠番付きの P 点を取得する方法を記載した。

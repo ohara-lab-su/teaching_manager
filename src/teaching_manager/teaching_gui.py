@@ -8,6 +8,9 @@ import asyncio
 import inspect
 import json
 import sys
+from concurrent.futures import Future
+from functools import partial
+from threading import Thread
 from typing import Any, Dict, Optional
 
 from PySide6.QtCore import QThread, Signal, QTimer, Qt
@@ -58,7 +61,8 @@ def run_teaching_gui(
             未接続で画面を開く場合は None。
         device_name: 画面に表示する名前。従来の構成では保存方式の選択にも使う。
         json_file: GUI が既定で読み書きする JSON のパス。`read_all` を
-            指定した場合は、手動出力から保護する運用 JSON のパス。
+            指定した場合は、手元で運用 JSON と同じパスへの出力を防ぐために使う。
+            教示点の保存先は接続先の設定で決まり、GUI では変更できない。
         logger: GUI の構成要素に渡すロガー。
         methods: 操作名から接続先のメソッド名への辞書。値は文字列。
             `current` の既定名は `get_current_position`。引数なしで
@@ -171,8 +175,12 @@ class TeachingWindow(QMainWindow):
         self._position_button = QPushButton("ロボットの現在P座標を取得")
         self._position_button.clicked.connect(self._read_current_position)
         self._worker: _OperationWorker | None = None
+        self._initial_read: Future | None = None
+        self._initial_read_timer = QTimer(self)
+        self._initial_read_timer.timeout.connect(self._finish_initial_read)
         self._closing = False
         self._close_approved = False
+        self._saving_on_close = False
         self._busy = False
         layout.addWidget(self._position_button)
         self._table = QTableWidget(0, 2)
@@ -194,6 +202,8 @@ class TeachingWindow(QMainWindow):
 
         row.addWidget(self._auto_button)
         self._save_button = QPushButton("現在の一覧をJSONファイルに保存")
+        if controller.model.uses_point_methods:
+            self._save_button.setText("教示点をJSONにエクスポート")
         self._save_button.clicked.connect(self._save_file)
         row.addWidget(self._save_button)
         row.addWidget(QLabel("指定P番号"))
@@ -223,9 +233,11 @@ class TeachingWindow(QMainWindow):
     def _open_json_file(self) -> None:
         """ファイル選択ダイアログでJSONを選び、Controllerへ読み込みを依頼する。
 
-        ダイアログの初期パスにはModelで指定されたデフォルトJSONを使う。
+        GUI が教示点を管理する構成だけで使う。
         キャンセルした場合は表示中の一覧を変更しない。
         """
+        if self._controller.model.uses_point_methods:
+            return
         filename, _ = QFileDialog.getOpenFileName(
             self,
             "P変数のJSONファイルを開く",
@@ -240,13 +252,55 @@ class TeachingWindow(QMainWindow):
         )
 
     def _load_initial_data(self) -> None:
-        """設定された教示点の保存先から初期表示を読み込む。"""
-        start = self._start_number.value()
-        end = self._end_number.value()
-        self._run_operation(lambda: self._controller.load_initial(start, end), "初期読込")
+        """読み取りだけを別スレッドで行い、終了時に結果を待たない。"""
+        if not self.isVisible() or self._busy:
+            return
+        read = partial(
+            self._controller.load_initial,
+            self._start_number.value(),
+            self._end_number.value(),
+        )
+        result = Future()
+
+        def load() -> None:
+            try:
+                read()
+            except Exception as exc:
+                result.set_exception(exc)
+            else:
+                result.set_result(None)
+
+        self._initial_read = result
+        self._busy = True
+        self._set_busy(True)
+        self._status.setText("初期読込中… × で終了できます。")
+        Thread(target=load, daemon=True).start()
+        self._initial_read_timer.start(50)
+
+    def _finish_initial_read(self) -> None:
+        """読込完了後に画面を更新し、失敗した場合は理由を表示する。"""
+        result = self._initial_read
+        if result is None or not result.done():
+            return
+        self._initial_read_timer.stop()
+        self._initial_read = None
+        self._busy = False
+        self._set_busy(False)
+        error = result.exception()
+        if error is not None:
+            QMessageBox.critical(self, "初期読込失敗", str(error))
 
     def closeEvent(self, event: Any) -> None:
-        """未保存の変更がある場合に、同期・保存するか確認する。"""
+        """初期読込は待たず、書き込み中は完了後に終了処理を続ける。"""
+        if self._initial_read is not None:
+            self._initial_read_timer.stop()
+            self._initial_read = None
+            self._busy = False
+            event.accept()
+            return
+        if self._saving_on_close:
+            event.ignore()
+            return
         if self._worker is not None:
             self._closing = True
             self._status.setText("処理終了後に終了確認を行います...")
@@ -287,6 +341,7 @@ class TeachingWindow(QMainWindow):
             event.accept()
             return
         event.ignore()
+        self._saving_on_close = True
         self._run_operation(
             self._controller.save_on_close,
             "終了時の同期・保存",
@@ -305,8 +360,8 @@ class TeachingWindow(QMainWindow):
         on_success: Any = None,
         on_failure: Any = None,
     ) -> None:
-        """一度に1件だけController操作をワーカーで実行する。"""
-        if self._worker is not None:
+        """初期読込を含め、一度に1件だけController操作を実行する。"""
+        if self._busy:
             QMessageBox.warning(self, "処理中", "前の操作が終了するまでお待ちください")
             return
         self._busy = True
@@ -336,9 +391,10 @@ class TeachingWindow(QMainWindow):
         worker.start()
 
     def _operation_finished(self) -> None:
-        """ワーカーを破棄し、閉じる要求があれば終了する。"""
+        """ワーカーを解放し、保留した終了要求を再開する。"""
         worker = self._worker
         self._worker = None
+        self._saving_on_close = False
         self._busy = False
         if worker is not None:
             worker.deleteLater()
@@ -350,10 +406,13 @@ class TeachingWindow(QMainWindow):
     def _set_busy(self, busy: bool) -> None:
         """通信中の二重操作を防ぐ。"""
         for button in (
-            self._robot_button, self._file_button, self._position_button,
+            self._robot_button, self._position_button,
             self._save_button, self._spec_button, self._selected_button,
         ):
             button.setEnabled(not busy)
+        self._file_button.setEnabled(
+            not busy and not self._controller.model.uses_point_methods,
+        )
         self._table.setEnabled(not busy)
         if not busy:
             self.refresh()
@@ -402,6 +461,7 @@ class TeachingWindow(QMainWindow):
         if self._busy:
             can_read_robot = False
         self._robot_button.setEnabled(can_read_robot)
+        self._file_button.setEnabled(not self._busy and not model.uses_point_methods)
         can_read_position = connected
         if self._busy:
             can_read_position = False
@@ -418,7 +478,7 @@ class TeachingWindow(QMainWindow):
         if model.current_position is not None:
             self._position_label.setText("現在位置: " + str(model.current_position))
         if model.uses_point_methods:
-            self._hint.setText("教示点は接続先が保存します。")
+            self._hint.setText("教示点は接続先の設定済みファイルに保存されます。")
         elif self._controller.uses_robot_memory:
             self._hint.setText("装置側へ書き込み、終了時に保存を選ぶと既定JSONにも保存します。")
         else:
@@ -625,20 +685,25 @@ class TeachingWindow(QMainWindow):
             QMessageBox.warning(self, "空き番号の判定不可", str(exc))
 
     def _save_file(self) -> None:
-        """保存先を選択し、表示中のP変数をJSONへ書き出す。"""
+        """表示中の P 点を、この GUI を実行する PC に書き出す。"""
+        title = "JSON保存"
+        initial_path = self._json_file
+        if self._controller.model.uses_point_methods:
+            title = "JSONエクスポート"
+            initial_path = ""
         filename, _ = QFileDialog.getSaveFileName(
             self,
-            "P変数のJSONファイルを保存",
-            self._json_file,
+            title,
+            initial_path,
             "JSONファイル (*.json);;すべてのファイル (*)",
         )
         if not filename:
             return
         self._run_operation(
             lambda: self._controller.save_file(filename),
-            "JSON保存",
+            title,
             on_success=lambda result: QMessageBox.information(
-                self, "保存完了", f"JSONへ保存しました: {filename}"
+                self, title, f"JSONへ書き出しました: {filename}"
             ),
         )
 

@@ -1,23 +1,27 @@
 # Installation and launch
 
-Prepare `PySide6`, `x_logger`, the device package (`cobotta2` or `ur`), and the corresponding device server.
-Run the launcher for your device from the repository root.
+Install `PySide6`, `x_logger`, and the device package (`cobotta2` or `ur`). Run one of the following commands from the repository root.
+
+For direct operation, stop the server for that device. COBOTTA uses `CobottaCtrl` over b-CAP and UR uses `UrCtrl`.
 
 ```bash
-python example/teaching_cobotta_gui.py
-python example/teaching_ur_gui.py
+python example/teaching_cobotta_gui_local.py
+python example/teaching_ur_gui_local.py
 ```
 
-| Device | Default connection configuration | Teaching storage |
-|---|---|---|
-| Cobotta | `example/config_cobotta3_server5.yaml` | Device-side P variables and GUI-side JSON saved after synchronization on exit |
-| UR | `example/ur_server.yaml` | JSON file |
+For remote operation, start the device server first. Set `SERVER_IP` and `SERVER_PORT` in the GUI-side YAML to match it.
 
-Set `SERVER_IP` and `SERVER_PORT` to match the running device server. The UR example requires a version of `ur` that registers `UrCtrl` with DeviceProxy.
+```bash
+python example/teaching_cobotta_gui_client.py
+python example/teaching_ur_gui_client.py
+```
 
-Both examples handle `JSON_FILE` on the computer running the GUI. Relative paths are resolved from the launcher's directory. Both default to `robot_positions.json`. Set a distinct `JSON_FILE` in each example to separate COBOTTA's saved list from the UR GUI's teaching data. [Storage and exit behavior](storage.md)
+| Device | Default YAML | Teaching storage |
+| --- | --- | --- |
+| COBOTTA | `example/config_cobotta3_server5.yaml` | Device-side P variables. Saving on exit also writes `example/robot_positions.json` on the GUI computer after synchronization. |
+| UR | `example/ur_server.yaml` | `ROBOT_VAR_FILE` from the YAML used to create `UrCtrl`. |
 
-The bundled UR GUI needs a UR server whose control instance is already connected to read the current position. It stores taught points in its local `JSON_FILE`. The launchers in the UR repository pass `methods` to Teaching Manager 0.1.4 and use the UR control instance’s `ROBOT_VAR_FILE` for teaching. When running the GUI as a client, the UR server handles this file. [Launcher configuration](python_api.md)
+For direct operation, set `COBOTTA_IP` for COBOTTA or `ROBOT_IP` for UR. Set `USE_TEACHING_MANAGER: true` and `ROBOT_VAR_FILE` in the UR configuration on the local computer for direct operation or on the server for remote operation. [Storage and exit behavior](storage.md)
 
 ## Building Pages
 
