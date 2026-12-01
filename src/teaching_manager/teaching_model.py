@@ -31,7 +31,7 @@ class TeachingModel:
     def __init__(
         self,
         manager: RobotVarManager,
-        filename: str,
+        filename: Optional[str] = None,
         logger: Any = None,
         async_mode: bool = False,
         *,
@@ -43,7 +43,9 @@ class TeachingModel:
         `manager.robot_instance` に対応するメソッド名を指定する。
         """
         self._manager = manager
-        self._filename = Path(filename)
+        self._filename = None
+        if filename is not None:
+            self._filename = Path(filename)
         self._logger = logger
         self._async_mode = async_mode
         self._methods = {"current": "get_current_position"}
@@ -51,6 +53,8 @@ class TeachingModel:
             self._methods.update(methods)
         if self.uses_point_methods and not {"read", "write"}.issubset(self._methods):
             raise ValueError("read_all を使うには read と write の指定が必要です")
+        if "save" in self._methods and not self.uses_point_methods:
+            raise ValueError("save を使うには read_all、read、write の指定が必要です")
         self._source = "未読込"
         self._positions: Dict[str, Any] = {}
         self._current_position: Any = None
@@ -69,6 +73,18 @@ class TeachingModel:
     def uses_point_methods(self) -> bool:
         """教示点の一覧取得と保存を接続先に任せるかを返す。"""
         return "read_all" in self._methods
+
+    @property
+    def saves_on_device(self) -> bool:
+        """保存操作そのものを接続先が実行する場合は True を返す。"""
+        return "save" in self._methods
+
+    @property
+    def can_delete_points(self) -> bool:
+        """表示一覧からの削除を扱えるかを返す。"""
+        if self.uses_point_methods:
+            return "delete" in self._methods
+        return True
 
     def _call_point_method(self, operation: str, *args: Any) -> Any:
         if self.robot is None:
@@ -141,12 +157,12 @@ class TeachingModel:
             self._positions[key] = readback
             self._manager.set_var(key, readback, save=False)
 
-    def save_on_close(self) -> None:
-        """終了時にCobottaへの同期後、デフォルトJSONへ保存する。"""
+    def save_on_close(self, filename: Optional[str] = None) -> None:
+        """単独起動の終了時に、必要な同期を行って JSON に保存する。"""
         if self.uses_point_methods:
             return
         self.sync_robot()
-        self.save_file(allow_empty=True)
+        self.save_file(allow_empty=True, filename=filename)
 
     def set_storage_mode(self, uses_robot_memory: bool) -> None:
         """P変数の保存先を設定する。Controllerがデバイス名から決定する。
@@ -186,21 +202,27 @@ class TeachingModel:
         }
 
     @property
-    def json_filename(self) -> str:
+    def json_filename(self) -> Optional[str]:
         """起動時に指定されたデフォルトJSONファイルのパスを返す。"""
+        if self._filename is None:
+            return None
         return str(self._filename)
 
     def load_file(self, filename: str | None = None) -> None:
-        """JSONを読み取って表示状態を更新する。ロボットへは書き込まない。
+        """GUI が教示点を管理する構成で JSON を読み、表示状態を更新する。
+
+        接続先が教示点を管理する構成の一覧は read_device_points() で取得する。
 
         Args:
             filename: 読み込むJSONファイル。省略時はデフォルトファイル。
                 任意ファイルを選んでも保存先のデフォルト設定は変更しない。
         """
+        if self.uses_point_methods:
+            raise ValueError("教示点は接続先から読み込んでください")
         path = self._filename
         if filename is not None:
             path = Path(filename)
-        if not path.exists():
+        if path is None or not path.exists():
             if filename is not None:
                 raise FileNotFoundError(f"JSONファイルが見つかりません: {path}")
             self._positions = {}
@@ -270,7 +292,18 @@ class TeachingModel:
         if inspect.isawaitable(result):
             result = await result
         if result is False or result is None:
-            raise RuntimeError("現在位置の取得に失敗しました")
+            message = "現在位置の取得に失敗しました"
+            try:
+                reason = getattr(self.robot, "error_description", None)
+                if callable(reason):
+                    reason = reason()
+                if inspect.isawaitable(reason):
+                    reason = await reason
+            except Exception as exc:
+                raise RuntimeError(message) from exc
+            if isinstance(reason, str) and reason:
+                message = f"{message}\n{reason}"
+            raise RuntimeError(message)
         self._current_position = result
         return result
 
@@ -305,13 +338,35 @@ class TeachingModel:
         allow_empty: bool = False,
         data: Optional[Dict[str, Any]] = None,
         filename: Optional[str] = None,
-    ) -> None:
-        """現在画面に表示しているP変数をJSONへ保存する。
+    ) -> Optional[str]:
+        """起動先が管理する教示点、または単独起動の教示点を保存する。
 
-        ロボットには書き込まない。読み取り結果がない場合は既存ファイルを
-        空のデータで上書きしない。保存成功後にだけ表示元を更新する。
+        `methods["save"]` があれば接続先で設定済みの JSON を保存する。
+        従来のファイル書き出しでは表示中の P 点を使う。
+
+        Returns:
+            保存先の絶対パス。接続先の保存先を取得できない場合は None。
         """
-        values = self._positions if data is None else data
+        if self.saves_on_device:
+            if filename is not None or data is not None:
+                raise ValueError("接続先の保存操作にはファイル名や一覧を指定できません")
+            if self._call_point_method("save") is not True:
+                raise self._point_error("接続先の教示点を保存できませんでした")
+            if "get_save_path" not in self._methods:
+                return None
+            try:
+                path = self._call_point_method("get_save_path")
+            except Exception as exc:
+                if self._logger is not None:
+                    self._logger.warning(f"Unable to get the teaching data save path: {exc}")
+                return None
+            if isinstance(path, str) and path:
+                return path
+            return None
+
+        values = self._positions
+        if data is not None:
+            values = data
         if not values and not allow_empty:
             raise ValueError(
                 "保存対象のP変数がありません。先にロボットから読み込んでください"
@@ -319,30 +374,59 @@ class TeachingModel:
         path = self._filename
         if filename is not None:
             path = Path(filename)
-        if self.uses_point_methods and path.resolve() == self._filename.resolve():
-            raise ValueError("運用JSONとは別のファイルを指定してください")
+        if path is None:
+            raise ValueError("JSONの保存先が指定されていません")
+        path = path.absolute()
+        if self.uses_point_methods and self._filename is not None:
+            if path.resolve() == self._filename.resolve():
+                raise ValueError("運用JSONとは別のファイルを指定してください")
+
+        payload = values
+        if not self.uses_point_methods and not self._uses_robot_memory and path.exists():
+            previous = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(previous, dict):
+                raise ValueError("JSONのルートは辞書である必要があります")
+            previous_points = self._only_p(previous)
+            if self._filename is None:
+                for key in previous_points.keys() & values.keys():
+                    if json.dumps(previous_points[key]) != json.dumps(values[key]):
+                        raise ValueError(f"{path} に異なる {key} が登録されています")
+                values = {**previous_points, **values}
+            payload = {
+                key: value
+                for key, value in previous.items()
+                if key not in previous_points
+            }
+            payload.update(values)
         path.parent.mkdir(parents=True, exist_ok=True)
-        # JSONへ書く内容は表示中のP変数だけ。マネージャーの他種変数は含めない。
 
         temporary_name = None
         try:
-            with tempfile.NamedTemporaryFile(
+            stream = tempfile.NamedTemporaryFile(
                 mode="w",
                 encoding="utf-8",
                 dir=path.parent,
                 prefix=f".{path.name}.",
                 suffix=".tmp",
                 delete=False,
-            ) as stream:
-                temporary_name = stream.name
-                json.dump(values, stream, ensure_ascii=False, indent=2)
+            )
+            temporary_name = stream.name
+            try:
+                json.dump(payload, stream, ensure_ascii=False, indent=2)
                 stream.flush()
                 os.fsync(stream.fileno())
+            finally:
+                stream.close()
             os.replace(temporary_name, path)
+            if self._filename is None and not self.uses_point_methods:
+                self._filename = path
+                self._positions = values.copy()
+                self._source = "JSON"
             self._saved_positions = copy.deepcopy(values)
         finally:
             if temporary_name is not None and os.path.exists(temporary_name):
                 os.unlink(temporary_name)
+        return str(path)
 
     def teach_number(
         self,
@@ -371,10 +455,13 @@ class TeachingModel:
             key = f"P{number}"
             updated = self._positions.copy()
             updated[key] = self._current_position
-            self.save_file(data=updated)
+            if self._filename is not None:
+                self.save_file(data=updated)
             self._positions = updated
             self._manager.set_var(key, self._current_position, save=False)
-            self._source = "JSON（現在位置の登録後）"
+            self._source = "教示点（未保存）"
+            if self._filename is not None:
+                self._source = "JSON（現在位置の登録後）"
             return self._current_position
         if self.robot is None:
             raise RuntimeError("ロボットが接続されていません")
@@ -413,10 +500,13 @@ class TeachingModel:
             key = f"P{number}"
             updated = self._positions.copy()
             updated[key] = empty.copy()
-            self.save_file(data=updated)
+            if self._filename is not None:
+                self.save_file(data=updated)
             self._positions = updated
             self._manager.set_var(key, empty.copy(), save=False)
-            self._source = "JSON（クリア後）"
+            self._source = "教示点（未保存）"
+            if self._filename is not None:
+                self._source = "JSON（クリア後）"
             return empty
         if self.robot is None:
             raise RuntimeError("ロボットが接続されていません")
@@ -442,16 +532,20 @@ class TeachingModel:
         self,
         numbers: list[int],
     ) -> None:
-        """選択P番号を表示一覧とローカルキャッシュから削除する。
-
-        Cobottaでは実機とJSONを変更しない。その他はJSONからも削除する。
-        """
+        """選択した P 番号を、現在の教示点の管理方法に従って削除する。"""
         if self.uses_point_methods:
-            raise RuntimeError("接続先の教示点一覧は表示から除外できません")
+            if not self.can_delete_points:
+                raise RuntimeError("接続先に教示点を削除する操作がありません")
+            if self._call_point_method("delete", numbers) is not True:
+                raise self._point_error("接続先の教示点を削除できませんでした")
+            for number in numbers:
+                self._positions.pop(f"P{number}", None)
+            self._source = "接続先の教示点"
+            return
         updated = self._positions.copy()
         for number in numbers:
             updated.pop(f"P{number}", None)
-        if not self._uses_robot_memory:
+        if not self._uses_robot_memory and self._filename is not None:
             self.save_file(allow_empty=True, data=updated)
         self._positions = updated
         for number in numbers:

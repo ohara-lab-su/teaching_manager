@@ -6,11 +6,17 @@ Teaching Manager は、ロボットの現在位置を読み取り、指定した
 
 `RobotVarManager` の全件読込・保存は `load()` と `save()`、全件参照は `list_vars()` と `manager[key]`、一点の操作は `get_var()`、`set_var()`、`delete_var()`。呼び出し元が座標の表現と単位、自動／即時／遅延保存の組み合わせを決める。UR はこれらのキャッシュと JSON の操作を使い、別系統の機器属性による同期 API も本体に残る。
 
-本体のすべてのメソッドの docstring を現行処理に合わせた。保存失敗は呼び出し元に伝わり、`set_var(save=True)` のキャッシュ更新は既に実行されている。ここで使う `save()` はファイルを直接開く。コードの実行部分は AST 比較で一致した。
+`set_var(save=True)` は保存先と同じフォルダで JSON を完成させて置き換え、成功後にキャッシュを更新する。失敗は呼び出し元に伝える。制御クラスに組み込む教示では、TM の `TeachingData` が保存先、教示データと未保存状態を管理する。
 
 ## 現行の基準
 
-版設定は Teaching Manager 0.1.4。変数管理と同梱の起動例は 0.1.3 と同じ。共通起動関数は `run_teaching_gui(robot, device_name, json_file, logger=None, *, methods=None)`。COBOTTA は指定 P 点の装置側読み書きと、終了時の同期・既定 JSON 保存を両方行う。UR の同梱例は現在位置を取得し、GUI 側 `JSON_FILE` に書く。以下の古い接続障害とコミット番号は当時の調査記録。UR リポジトリの起動例は `methods` に位置取得・全件取得・個別読み書きのメソッド名を渡す。Model が `getattr` で実体または DeviceProxy を呼び、JSON 保存はその制御実体が担う。教示用の現在位置を取得する共通公開 I/F は `get_current_position()`。メソッド名を直接記述する場合も動的に解決する場合も、引数なしで呼び、得た座標を変換せず教示に使う。別名を指定する場合も、同じ契約を満たすメソッドを渡す。失敗値と全件・個別読み書きの契約は [Python API](docs/ja/python_api.md) を参照。任意のメソッド名を使った大きな番号・欠番付きの教示、従来の COBOTTA の装置側書き込みと終了時同期・既定 JSON 保存、UR のローカル／クライアント起動例で教示した P3000 を `move("P3000")` から参照できることまで模擬検証済み。Qt の画面と実機は未確認。
+ローカルタグ `v0.2.0` は `40d23d0`。同コミットのパッケージ、Sphinx、日英変更履歴は 0.2.0 で一致する。以降の作業ツリーは 0.2.1 として整理した。0.2.1 では `run_teaching_gui(robot, device_name, json_file=None, logger=None, *, methods=None)` が `methods["save"]` を受け取り、引数なしで起動先に保存を依頼する。`methods["get_save_path"]` があれば、保存成功後に起動先の JSON の絶対パスを取得して表示する。単独起動では `json_file` を使い、省略時は初回保存のときにフォルダを選ぶ。UR のローカル呼び出しと同期 DeviceProxy／FastAPI のプロセス内通信で、全件読込、一点教示・読み戻し、P/J/I/F を保持した保存を確認した。単独起動の保存処理と、JSON の生成失敗で既存ファイルが残ることも確認した。実機と GUI の対話操作は未実施。過去の接続障害は以下の当時の記録を参照。 [Python API](docs/ja/python_api.md)
+
+### 共通 GUI の終了
+
+起動時の読込が戻らず × でも閉じない症状を、応答を保留する模擬接続で再現した。初期読込は読み取り専用のスレッドに委譲し、終了時には画面への結果反映を取りやめ、応答を待たずに閉じる。教示や保存のワーカーは従来どおり完了を待つ。実機環境で初期読込が長引いた原因は未確認。
+
+通常の処理中に × を押した場合は、その処理が終わってから終了要求を再開する。終了時の保存中は重ねて閉じる要求を受け付けず、保存成功時は画面を閉じる。保存失敗時はエラーを表示して画面を残す。修正前は保存中の二度目の × が通常の終了要求として扱われ、保存失敗の通知を抑えて保存確認を再表示していた。Qt のオフスクリーン環境で、通常終了、処理中の終了、保存成功、保存失敗、キャンセル、保存せず終了を模擬確認した。
 
 ## UR 0.0.18 との位置変数の受け渡し
 
@@ -38,10 +44,14 @@ COBOTTA の P 変数の割当は、全体のメモリ容量からユーザーが
 
 ## 2. 起動から教示までの責務
 
+制御クラスからの教示処理本体は `robot_var_manager.TeachingData`。UR と COBOTTA は制御実体自身を渡す。機種側の読み取りは `get_current_position()`／`get_current_angle()`、装置内部への書き込みは機種が明示的に渡した `robot_writers` のみを使う。JSON・未保存状態・明示保存・削除処理を TM が持つ。作業ツリーでは UR の直結と DeviceProxy、および COBOTTA の両バックエンドを機器接続の代替で確認した。
+
+同梱例四本を、実際の Model／Controller を使い、装置と Qt を置き換えて確認した。UR は全件取得と P0 の書き込み・読み戻し、COBOTTA は P0〜P20 の初期取得と P0 の書き込み・読み戻し、終了時の GUI 側 JSON 保存の呼び出しを確認した。正常終了時と GUI 起動例外時の両方で、直結版は `disconnect()`、クライアント版は `close()` を呼んだ。実機、Qt 画面、実ファイルへの保存は未試験。
+
 | 場所 | 担当 |
 |---|---|
-| [Cobotta 起動例](example/teaching_cobotta_gui.py) | `cobotta2.Config` で YAML を読み、`cobotta2.server_fastapi.DeviceProxy` で `CobottaCtrl` の同期クライアントを生成する |
-| [UR 起動例](example/teaching_ur_gui.py) | `ur.Config` で YAML を読み、現行コードでは `ur.server_fastapi.DeviceProxy` に `UrCtrl` を指定する |
+| [COBOTTA 直結](example/teaching_cobotta_gui_local.py)・[遠隔](example/teaching_cobotta_gui_client.py) | 直結は b-CAP の `CobottaCtrl`、遠隔は同期 DeviceProxy。両方で装置の P 変数を扱い、終了時に保存を選ぶと GUI 側 JSON にも保存する |
+| [UR 直結](example/teaching_ur_gui_local.py)・[遠隔](example/teaching_ur_gui_client.py) | 直結は `UrCtrl`、遠隔は同期 DeviceProxy。両方で同じ教示点メソッド名を渡し、制御実体の `ROBOT_VAR_FILE` に保存する |
 | [共通起動と View](src/teaching_manager/teaching_gui.py) | `run_teaching_gui(robot, device_name, json_file, logger=None)` が `QApplication`、Manager、Model、Controller、Window の順に生成し、Qt の終了コードを返す。Window がボタン、確認、一覧、ワーカーを担当する |
 | [Controller](src/teaching_manager/teaching_controller.py) | `device_name` が厳密に `CobottaCtrl` のとき実機 P 変数モードにし、それ以外は JSON モードにする。操作を Model に委譲する |
 | [Model](src/teaching_manager/teaching_model.py) | 最新の現在位置、表示中の教示点、保存・同期の比較状態を保持し、必要に応じてロボット API または JSON を使う |
@@ -73,7 +83,7 @@ SUSANOO の DeviceClass はサーバー側で装置処理を実装し、DeviceSe
 
 `UrCtrl` が見つからないことは前者の登録内容と整合します。`site-packages` から import された UR の実ファイルを確認するまでは、実行環境の版を確定できません。UR の現行利用例は公開入口の `ur.server` を import します。この入口は内部の `ur.server_fastapi` を読み込むため、import の変更だけで登録名の差は解決しません。
 
-両方の UR ソースに対応させる変更案は、[UR 起動例](example/teaching_ur_gui.py) の次の2点です。
+以下は旧 UR の登録名に合わせるために当時検討した案です。現行の [UR クライアント用起動例](example/teaching_ur_gui_client.py) は UR リポジトリの `examples/teaching_ur_gui_client.py` と同一で、公開入口 `ur.server` と現行の正規名 `UrCtrl` を使います。両方ともスクリプトの隣の YAML を読み、起動に使う Python から両パッケージを読み込めることが前提です。GUI の保存成功後は `get_teaching_data_save_path()` を呼び、制御実体が起動時に確定した絶対パスを表示します。
 
 ```diff
 -    from ur.server_fastapi import DeviceProxy

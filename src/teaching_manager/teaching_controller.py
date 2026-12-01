@@ -5,7 +5,7 @@
 責務外: Qtウィジェット、確認ダイアログ、ロボット固有APIの実装。
 """
 
-from typing import Any
+from typing import Any, Optional
 
 from .teaching_model import TeachingModel
 
@@ -78,17 +78,17 @@ class TeachingController:
         self._model.read_robot(start, end)
 
     @property
-    def json_filename(self) -> str:
+    def json_filename(self) -> Optional[str]:
         """ファイル選択ダイアログの初期パスとなるJSONファイル名を返す。"""
         return self._model.json_filename
 
     def load_file(self, filename: str | None = None) -> None:
-        """指定したJSONを読み込む。省略時はデフォルトファイルを使う。"""
+        """GUI が教示点を管理する場合に JSON を読み込む。"""
         self._model.load_file(filename)
 
-    def save_file(self, filename: str | None = None) -> None:
-        """指定したJSONへ一覧を保存する。省略時は既定の保存先を使う。"""
-        self._model.save_file(filename=filename)
+    def save_file(self, filename: str | None = None) -> Optional[str]:
+        """JSON に保存し、取得できた保存先パスを返す。"""
+        return self._model.save_file(filename=filename)
 
     def read_current_position(self) -> Any:
         """Model に現在位置の取得を委譲する。
@@ -148,6 +148,6 @@ class TeachingController:
         """Cobotta内部値との不一致があるかを返す。"""
         return self._model.has_robot_changes
 
-    def save_on_close(self) -> None:
+    def save_on_close(self, filename: Optional[str] = None) -> None:
         """終了時の実機同期とデフォルトJSON保存を実行する。"""
-        self._model.save_on_close()
+        self._model.save_on_close(filename)

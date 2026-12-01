@@ -2,7 +2,12 @@
 """機器変数を名前付きのメモリ上の値として保持し、一つの JSON に保存する。"""
 
 import json
-from typing import Any, Optional, Set, Dict, List, Union, Tuple, Type, TypeVar
+import os
+import re
+import tempfile
+from pathlib import Path
+from threading import RLock
+from typing import Any, Callable, Optional, Set, Dict, List, Union, Tuple, Type, TypeVar
 
 
 class RobotVarManager:
@@ -188,8 +193,8 @@ class RobotVarManager:
         Returns:
             None。
 
-        保存が失敗すると例外を呼び出し元に伝える。キャッシュの更新は保存より先に
-        行うため、その時点で値は更新済み。
+        保存が必要な場合は、JSON の保存に成功してからキャッシュを更新する。
+        失敗時は元の値を保持し、例外を呼び出し元に伝える。
         """
         if value is None:
             key = self._make_key(kind)
@@ -197,11 +202,17 @@ class RobotVarManager:
         else:
             key = self._make_key(kind, num)
             resolved = value
-        self._vars[key] = resolved
-        if save is True:
-            self.save(self._filename)
-        elif save is None:
-            self._autosave_if_enabled()
+        should_save = save is True
+        if save is None:
+            should_save = self._autosave and self._filename is not None
+
+        if should_save:
+            updated = self._vars.copy()
+            updated[key] = resolved
+            self._save_vars(updated, self._filename)
+            self._vars = updated
+        else:
+            self._vars[key] = resolved
 
 
     def attach_robot(self, cobotta):
@@ -339,14 +350,37 @@ class RobotVarManager:
             OSError: ファイルを開く、または書き出す処理に失敗した場合。
             TypeError: JSON に変換できない値を含む場合。
 
-        既存ファイルは開く時点で切り詰める。部分更新や原子的置換は行わない。
+        保存先と同じフォルダで JSON を完成させてから、既存ファイルを置き換える。
         """
+        self._save_vars(self._vars, filename)
+
+    def _save_vars(self, variables: Dict[str, Any], filename) -> None:
+        """現在のキャッシュまたは更新予定の値を、既定パスへ安全に書き出す。"""
         if filename is None:
             filename = self._filename
         if filename is None:
             raise ValueError("filename is not specified")
-        with open(filename, "w", encoding="utf-8") as f:
-            json.dump(self._vars, f, indent=2, ensure_ascii=False)
+        path = Path(filename).resolve()
+        stream = tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        )
+        temporary = Path(stream.name)
+        try:
+            try:
+                json.dump(variables, stream, indent=2, ensure_ascii=False)
+                stream.flush()
+                os.fsync(stream.fileno())
+            finally:
+                stream.close()
+            os.replace(temporary, path)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
         self._filename = filename
 
     def load(self, filename=None):
@@ -367,8 +401,12 @@ class RobotVarManager:
             filename = self._filename
         if filename is None:
             raise ValueError("filename is not specified")
-        with open(filename, "r", encoding="utf-8") as f:
-            self._vars = json.load(f)
+        data = json.loads(Path(filename).read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError(
+                f"教示点 JSON のルートはオブジェクトである必要があります: {filename}"
+            )
+        self._vars = data
         self._filename = filename
 
     def list_vars(self):
@@ -398,3 +436,145 @@ class RobotVarManager:
             return json.dumps(self._vars, ensure_ascii=False, indent=2)
         except Exception:
             return repr(self)
+
+
+
+class TeachingData(RobotVarManager):
+    """制御インスタンスから採取した教示データと設定済みの JSON を管理する。
+
+    装置内部への書き込みが必要な機種は、対応する種別の書き込みメソッドを
+    渡す。現在値は渡された制御インスタンスの公開メソッドから取得する。
+    """
+
+    def __init__(
+        self,
+        robot_instance: Any,
+        filename: str,
+        logger: Any = None,
+        *,
+        robot_writers: Optional[Dict[str, Callable[[int, Any], bool]]] = None,
+        normalize_value: Optional[Callable[[Any, str], Any]] = None,
+    ) -> None:
+        self._lock = RLock()
+        self._normalize_value = normalize_value
+        self._pending_teaching = False
+        self._robot_writers = {}
+        if robot_writers is not None:
+            self._robot_writers = dict(robot_writers)
+        super().__init__(
+            robot_instance=robot_instance,
+            logger=logger,
+            filename=str(Path(filename).resolve()),
+            autoload=True,
+        )
+
+    def get_teaching_data_save_path(self) -> str:
+        """教示データの JSON 保存先の絶対パスを返す。"""
+        return self._filename
+
+    def get_all_var(self) -> Dict[str, Any]:
+        """欠番を補わず、保持している教示データの名前と値を返す。"""
+        return self._vars.copy()
+
+    def set_var(
+        self,
+        kind: str,
+        num: Any,
+        value: Any = None,
+        save: Optional[bool] = None,
+    ) -> None:
+        """値を登録し、保存の成否を未保存状態に反映する。"""
+        self._lock.acquire()
+        try:
+            super().set_var(kind, num, value, save=save)
+            self._pending_teaching = save is not True
+        finally:
+            self._lock.release()
+
+    def save(self, filename=None) -> None:
+        """教示データ全件を保存し、書き込み成功後に未保存状態を解除する。"""
+        if filename is not None:
+            filename = str(Path(filename).resolve())
+        self._lock.acquire()
+        try:
+            super().save(filename)
+            self._pending_teaching = False
+        finally:
+            self._lock.release()
+
+    def save_pending_teaching_data(self) -> None:
+        """まだ保存していない教示データがある場合に保存する。"""
+        self._lock.acquire()
+        try:
+            if self._pending_teaching:
+                self.save()
+        finally:
+            self._lock.release()
+
+    def delete_teaching_points(self, id_nums) -> bool:
+        """指定 P 点を削除し、保存が成功した場合にキャッシュに反映する。"""
+        keys = set()
+        for number in id_nums:
+            if number < 0:
+                raise ValueError("P numbers must be non-negative")
+            keys.add(self._make_key("P", number))
+        self._lock.acquire()
+        try:
+            if keys.isdisjoint(self._vars):
+                return True
+            updated = {
+                name: value for name, value in self._vars.items() if name not in keys
+            }
+            self._save_vars(updated, self._filename)
+            self._vars = updated
+            self._pending_teaching = False
+            return True
+        finally:
+            self._lock.release()
+
+    def teach(
+        self,
+        kind_or_combined: str = "P",
+        id_num: Optional[int] = None,
+        *,
+        save: bool = True,
+    ) -> bool:
+        """制御インスタンスの現在値を採取し、指定の P 点または J 点に登録する。
+
+        種別の書き込みメソッドが指定されている場合は、装置の内部変数にも
+        書き込む。装置側の書き込みが失敗した場合、教示データは更新しない。
+        save が False の場合は JSON への書き込みを保留する。装置への
+        書き込み後に JSON 保存が失敗した場合は、例外を呼び出し元に伝える。
+        """
+        if id_num is None:
+            match = re.fullmatch(r"(P|J)(\d+)", str(kind_or_combined).upper())
+            if match is None:
+                raise ValueError("teach() requires 'P', 'J', 'P10', or 'J1'")
+            kind, number = match.groups()
+            index = int(number)
+        else:
+            kind = str(kind_or_combined).upper()
+            index = int(id_num)
+
+        if kind == "P":
+            value = self.robot_instance.get_current_position()
+        elif kind == "J":
+            value = self.robot_instance.get_current_angle()
+        else:
+            raise ValueError("teach() supports only P or J variables")
+
+        if not isinstance(value, (list, tuple)):
+            return False
+        if self._normalize_value is not None:
+            value = self._normalize_value(value, kind)
+
+        self._lock.acquire()
+        try:
+            write_robot = self._robot_writers.get(kind)
+            if write_robot is not None:
+                if write_robot(index, value) is not True:
+                    return False
+            self.set_var(kind, index, value, save=save)
+            return True
+        finally:
+            self._lock.release()

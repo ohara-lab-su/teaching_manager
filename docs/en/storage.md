@@ -1,49 +1,32 @@
-# JSON storage, robot synchronization, and shutdown
+# Teaching-point storage and device synchronization
 
-The table describes the bundled examples, which omit `methods`.
+## Launch mode and storage path
 
-| Operation          | CobottaCtrl               | Other devices         |
-|--------------------|---------------------------|-----------------------|
-| Startup            | Read robot P variables    | Load JSON             |
-| Current position   | DeviceProxy               | DeviceProxy           |
-| Teaching           | Write robot and read back | Update JSON           |
-| Clear              | Write robot and read back | Update JSON           |
-| Remove from list   | Keep robot value          | Also remove from JSON |
-| Explicit JSON save | Save to selected file     | Save to selected file |
-| Save on exit | Synchronize changed displayed points, then save the displayed list to the default JSON | Save the list to the default JSON |
+The process that owns the taught points chooses which data to load and where to save it. Startup configuration such as YAML selects the file. Teaching and saving update the data in that JSON.
 
-The COBOTTA GUI initially reads P0 through P20. This is the GUI's initial selection. Users allocate the device-side P slots through a separate controller register, and allocated slots can be empty. Reading the entire JSON file returns the keys present in that file.
+| Launch mode | Who reads the configuration and saves the points |
+| --- | --- |
+| Server and client | The server's controller reads and writes the JSON selected at startup. The GUI requests reads, teaching, and saving through DeviceProxy. |
+| Local DeviceClass | The GUI launcher creates the controller. That controller performs the same operations using its own configuration. |
+| GUI-owned storage | The GUI uses the JSON set by `json_file`. When omitted, edits stay in memory until the first save. For that session, the GUI uses `robot_positions.json` in the folder selected on first save. |
 
-## JSON format
+## Controller-owned teaching points
+
+The GUI fetches the initial set of values and displays all registered P points. Teaching updates and reads back one specified point. If `methods["save"]` is configured, the GUI requests saving to the controller's configured file without passing a path or the displayed list. The separate JSON import button is disabled in this configuration. A legacy launcher that omits `save` can export the displayed P points. The bundled UR examples use `ROBOT_VAR_FILE` from `UrCtrl`'s configuration.
+
+## JSON format and save completion
 
 ```json
 {
-  "P0": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    -1
-  ],
-  "P1": [
-    100,
-    200,
-    300,
-    0,
-    0,
-    0,
-    -1
-  ]
+  "P10": [100, 200, 300, 0, 0, 0, -1],
+  "P1000": [150, 200, 300, 0, 0, 0, -1]
 }
 ```
 
-This is a **format example**, not a guarantee about the coordinate format used by every robot. The Model loads keys
-consisting of `P` followed by digits. The JSON root must be an object.
+The root is an object containing variable names and values. Numbering may have gaps, and the device's contract defines the pose length and units. The GUI displays P points. `RobotVarManager` also retains variables such as J, I, and F in the same file.
 
-Saving on exit synchronizes changed displayed values to Cobotta, then writes the default JSON file. Rows removed from
-the display are not deleted from the robot. A communication or file error may leave partial changes; back up important
-coordinates before overwriting them.
+When `RobotVarManager.set_var()` is asked to save, it writes the complete JSON to the destination directory, replaces the previous file, and then publishes the new value to the cache. If writing fails, the previous file and cached values remain available.
 
-When the launcher supplies `methods` to use device-managed points, the GUI loads all points at startup and the device saves teaching and clear operations. The GUI can export a separate copy.
+## Storage and synchronization in the bundled COBOTTA examples
+
+The bundled COBOTTA launchers continue to use device-side P variables. The initial display range is P0 through P20. Teaching and clearing write the selected point to the device and read it back. Removing a row leaves the device-side value intact. Choosing to save on exit synchronizes changed points still in the list and writes the default JSON. Device writes that already completed remain in effect if the user exits without saving.
