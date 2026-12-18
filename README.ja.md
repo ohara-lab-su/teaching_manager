@@ -7,7 +7,13 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Documentation-222222?logo=githubpages&logoColor=white)](https://ohara-lab-su.github.io/teaching_manager/ja/)
 [![Ohara Lab](https://img.shields.io/badge/Ohara%20Lab-Home-4B5563?logo=homeassistant&logoColor=white)](https://ohara-lab-su.github.io/)
 
-**Version 0.2.1** — ロボット位置のティーチングとP変数のJSON管理を行うPythonパッケージ／PySide6 GUI。
+**Version 0.2.2** — ロボット位置のティーチングとP変数のJSON管理を行うPythonパッケージ／PySide6 GUI。
+
+## インストール
+
+```bash
+pip install teaching-manager
+```
 
 ## 0.2 系の設計
 
@@ -28,7 +34,7 @@ Teaching Manager は、GUI で教示した P 番号を実験プログラムか�
 | COBOTTA | [teaching_cobotta_gui_local.py](example/teaching_cobotta_gui_local.py) | [teaching_cobotta_gui_client.py](example/teaching_cobotta_gui_client.py) |
 | UR | [teaching_ur_gui_local.py](example/teaching_ur_gui_local.py) | [teaching_ur_gui_client.py](example/teaching_ur_gui_client.py) |
 
-各ファイルを `python example/<ファイル名>` で実行します。YAML と教示点の場所は [導入・起動](docs/ja/quickstart.md) を参照してください。
+各ファイルを `python example/<ファイル名>` で実行します。YAML と教示点の場所は [導入・起動](https://ohara-lab-su.github.io/teaching_manager/ja/quickstart.html) を参照してください。
 
 ## ドキュメント
 

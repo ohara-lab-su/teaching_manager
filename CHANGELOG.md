@@ -7,6 +7,13 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Documentation-222222?logo=githubpages&logoColor=white)](https://ohara-lab-su.github.io/teaching_manager/en/)
 [![Ohara Lab](https://img.shields.io/badge/Ohara%20Lab-Home-4B5563?logo=homeassistant&logoColor=white)](https://ohara-lab-su.github.io/index.en.html)
 
+## [0.2.2]
+
+Fixed an import failure on Python 3.7–3.9 when evaluating type annotations
+in the shared GUI, controller and model. Annotations for filenames, lists of
+P numbers and related values now use `typing.Optional` and `typing.List`.
+Existing calls and JSON storage settings from 0.2.1 require no changes.
+
 ## [0.2.1]
 
 Building on the shared direct and client teaching workflow from 0.2.0, this version adds explicit saves to the configured JSON and displays the destination in the GUI.

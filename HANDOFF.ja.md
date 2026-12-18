@@ -10,6 +10,12 @@ Teaching Manager は、ロボットの現在位置を読み取り、指定した
 
 ## 現行の基準
 
+0.2.2 は `v0.2.1`（`c53ddcb`）を基準に、GUI、Controller、Model の型注釈を
+`Optional` と `List` に変更した。第6節で指摘した型注釈の問題に対応した。
+配布条件は Python 3.7 以上のまま。差分を確認し、旧版 Python での起動や実機操作は未検証。
+
+### 0.2.1 までの記録
+
 ローカルタグ `v0.2.0` は `40d23d0`。同コミットのパッケージ、Sphinx、日英変更履歴は 0.2.0 で一致する。以降の作業ツリーは 0.2.1 として整理した。0.2.1 では `run_teaching_gui(robot, device_name, json_file=None, logger=None, *, methods=None)` が `methods["save"]` を受け取り、引数なしで起動先に保存を依頼する。`methods["get_save_path"]` があれば、保存成功後に起動先の JSON の絶対パスを取得して表示する。単独起動では `json_file` を使い、省略時は初回保存のときにフォルダを選ぶ。UR のローカル呼び出しと同期 DeviceProxy／FastAPI のプロセス内通信で、全件読込、一点教示・読み戻し、P/J/I/F を保持した保存を確認した。単独起動の保存処理と、JSON の生成失敗で既存ファイルが残ることも確認した。実機と GUI の対話操作は未実施。過去の接続障害は以下の当時の記録を参照。 [Python API](docs/ja/python_api.md)
 
 ### 共通 GUI の終了
@@ -122,7 +128,7 @@ SUSANOO の DeviceClass はサーバー側で装置処理を実装し、DeviceSe
 1. **UR の起動を復旧する。** 第4節の差分を UR の起動例に適用し、該当 Python 環境で Factory の登録検索を通過することを確認します。その後、正しいサーバーに対する現在位置の読取と、運用データから分けた JSON への保存を確認します。
 2. **機種ごとの JSON と0クリアの扱いを決める。** 既定 JSON の共有には、UR の6成分と Cobotta の7成分や姿勢表現が混在する余地があります。UR の JSON モードにも7成分の固定クリア値が入ります。空き番号への自動教示は、`first_unused()` が常に `None`、実行側は例外、GUI ボタンは無効という現状です。空き判定やクリアの意味を変更する場合は、装置ごとの要件を確認します。
 3. **README と Pages の現行化。** 日英 README と `docs/{ja,en}/quickstart.md`・`overview.md` に旧起動例 `example/teaching_gui.py` が残っています。日本語 README の `docs/jp/index.md` は現行配置では `docs/ja/index.md` です。API ページの GUI 節は `TeachingWindow` のみを明示しているため、共通起動 API も文書化する場合はそこへ追加します。パッケージ版の `0.1.2` と Sphinx・README の `0.1.0` 表示、`docs/index.md` 直下の toctree 参照も照合が必要です。変更履歴にある古い起動名は、当時の記録として扱います。
-4. **ドキュメントと対応 Python を検証する。** [docs/build.sh](docs/build.sh) は `src` を `PYTHONPATH` に加え、Sphinx で `docs/_build/html/` を生成して `.nojekyll` を置きます。[docs/conf.py](docs/conf.py) では MyST、autodoc、外部依存のモックを設定し、Pages Workflow は同じビルドスクリプトを呼びます。ビルド結果と公開反映は別々に確認します。`pyproject.toml` の `requires-python = ">=3.7"` は、現コードの `str | None` などの型注釈と整合していません。提示された実行ログの環境は Python 3.12.11 です。
+4. **ドキュメントと対応 Python を検証する。** [docs/build.sh](docs/build.sh) は `src` を `PYTHONPATH` に加え、Sphinx で `docs/_build/html/` を生成して `.nojekyll` を置きます。[docs/conf.py](docs/conf.py) では MyST、autodoc、外部依存のモックを設定し、Pages Workflow は同じビルドスクリプトを呼びます。ビルド結果と公開反映は別々に確認します。`pyproject.toml` の `requires-python = ">=3.7"` は、当時のコードの `str | None` などの型注釈と整合していません。提示された実行ログの環境は Python 3.12.11 です。
 
 ## 7. 参照したソース
 

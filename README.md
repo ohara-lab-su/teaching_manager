@@ -7,7 +7,13 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Documentation-222222?logo=githubpages&logoColor=white)](https://ohara-lab-su.github.io/teaching_manager/en/)
 [![Ohara Lab](https://img.shields.io/badge/Ohara%20Lab-Home-4B5563?logo=homeassistant&logoColor=white)](https://ohara-lab-su.github.io/index.en.html)
 
-**Version 0.2.1** — A Python package and PySide6 GUI for robot position teaching and P-variable management.
+**Version 0.2.2** — A Python package and PySide6 GUI for robot position teaching and P-variable management.
+
+## Installation
+
+```bash
+pip install teaching-manager
+```
 
 ## Design of the 0.2 series
 
@@ -28,7 +34,7 @@ Make `teaching_manager`, `PySide6`, `x_logger`, and the package for your device 
 | COBOTTA | [teaching_cobotta_gui_local.py](example/teaching_cobotta_gui_local.py) | [teaching_cobotta_gui_client.py](example/teaching_cobotta_gui_client.py) |
 | UR | [teaching_ur_gui_local.py](example/teaching_ur_gui_local.py) | [teaching_ur_gui_client.py](example/teaching_ur_gui_client.py) |
 
-Run the chosen file as `python example/<filename>`. See the startup guide for YAML and point storage settings. [Installation and launch](docs/en/quickstart.md)
+Run the chosen file as `python example/<filename>`. See the startup guide for YAML and point storage settings. [Installation and launch](https://ohara-lab-su.github.io/teaching_manager/en/quickstart.html)
 
 ## Documentation
 

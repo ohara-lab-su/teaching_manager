@@ -7,6 +7,13 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Documentation-222222?logo=githubpages&logoColor=white)](https://ohara-lab-su.github.io/teaching_manager/ja/)
 [![Ohara Lab](https://img.shields.io/badge/Ohara%20Lab-Home-4B5563?logo=homeassistant&logoColor=white)](https://ohara-lab-su.github.io/)
 
+## [0.2.2]
+
+共通 GUI、コントローラー、モデルで、Python 3.7〜3.9 が型注釈を評価するときに
+インポートが失敗する問題を修正しました。ファイル名や P 番号のリストなどの注釈に
+`typing.Optional` と `typing.List` を使います。0.2.1 からの更新では、
+呼び出し方や JSON の保存先を変更する必要はありません。
+
 ## [0.2.1]
 
 0.2.0 で揃えた直結・クライアントの教示経路に、設定済み JSON への明示保存と保存先の表示を加えました。
