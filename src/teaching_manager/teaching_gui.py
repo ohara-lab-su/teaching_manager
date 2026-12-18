@@ -12,7 +12,7 @@ from concurrent.futures import Future
 from functools import partial
 from pathlib import Path
 from threading import Thread
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, List
 
 from PySide6.QtCore import QThread, Signal, QTimer, Qt
 from PySide6.QtWidgets import (
@@ -184,8 +184,8 @@ class TeachingWindow(QMainWindow):
         layout.addWidget(self._position_label)
         self._position_button = QPushButton("ロボットの現在P座標を取得")
         self._position_button.clicked.connect(self._read_current_position)
-        self._worker: _OperationWorker | None = None
-        self._initial_read: Future | None = None
+        self._worker: Optional[_OperationWorker] = None
+        self._initial_read: Optional[Future] = None
         self._initial_read_timer = QTimer(self)
         self._initial_read_timer.timeout.connect(self._finish_initial_read)
         self._closing = False
@@ -568,9 +568,9 @@ class TeachingWindow(QMainWindow):
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
-        def clear_all() -> list[int]:
+        def clear_all() -> List[int]:
             """順次クリアし、失敗時は成功済み番号を例外に付加する。"""
-            completed: list[int] = []
+            completed: List[int] = []
             for number in numbers:
                 try:
                     self._controller.clear_number(number)
@@ -592,14 +592,14 @@ class TeachingWindow(QMainWindow):
             ),
         )
 
-    def _selected_numbers(self) -> list[int]:
+    def _selected_numbers(self) -> List[int]:
         """選択行のP番号を取得する。複数選択を維持する。"""
         rows = sorted(
             index.row() for index in self._table.selectionModel().selectedRows()
         )
         if not rows:
             raise ValueError("一覧からP番号を選択してください")
-        numbers: list[int] = []
+        numbers: List[int] = []
         for row in rows:
             item = self._table.item(row, 0)
             if item is None:

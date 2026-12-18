@@ -20,7 +20,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, List
 
 from .robot_var_manager import RobotVarManager
 
@@ -208,7 +208,7 @@ class TeachingModel:
             return None
         return str(self._filename)
 
-    def load_file(self, filename: str | None = None) -> None:
+    def load_file(self, filename: Optional[str] = None) -> None:
         """GUI が教示点を管理する構成で JSON を読み、表示状態を更新する。
 
         接続先が教示点を管理する構成の一覧は read_device_points() で取得する。
@@ -530,7 +530,7 @@ class TeachingModel:
 
     def delete_numbers(
         self,
-        numbers: list[int],
+        numbers: List[int],
     ) -> None:
         """選択した P 番号を、現在の教示点の管理方法に従って削除する。"""
         if self.uses_point_methods:

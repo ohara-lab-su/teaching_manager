@@ -7,7 +7,9 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-Documentation-222222?logo=githubpages&logoColor=white)](https://ohara-lab-su.github.io/teaching_manager/en/)
 [![Ohara Lab](https://img.shields.io/badge/Ohara%20Lab-Home-4B5563?logo=homeassistant&logoColor=white)](https://ohara-lab-su.github.io/index.en.html)
 
-**Version 0.2.1**
+**Version 0.2.2**
+
+Fixed a type annotation error that prevented GUI imports on Python 3.7–3.9.
 
 An experiment can read a P number taught in the GUI from the same controller. In 0.2.0, the bundled UR launchers moved to controller-owned teaching points. Version 0.2.1 also routes the GUI Save button to the controller's configured JSON.
 

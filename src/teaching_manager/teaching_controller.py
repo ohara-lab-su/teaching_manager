@@ -5,7 +5,7 @@
 責務外: Qtウィジェット、確認ダイアログ、ロボット固有APIの実装。
 """
 
-from typing import Any, Optional
+from typing import Any, Optional, List
 
 from .teaching_model import TeachingModel
 
@@ -82,11 +82,11 @@ class TeachingController:
         """ファイル選択ダイアログの初期パスとなるJSONファイル名を返す。"""
         return self._model.json_filename
 
-    def load_file(self, filename: str | None = None) -> None:
+    def load_file(self, filename: Optional[str] = None) -> None:
         """GUI が教示点を管理する場合に JSON を読み込む。"""
         self._model.load_file(filename)
 
-    def save_file(self, filename: str | None = None) -> Optional[str]:
+    def save_file(self, filename: Optional[str] = None) -> Optional[str]:
         """JSON に保存し、取得できた保存先パスを返す。"""
         return self._model.save_file(filename=filename)
 
@@ -115,10 +115,10 @@ class TeachingController:
 
     def clear_numbers(
         self,
-        numbers: list[int],
-    ) -> list[int]:
+        numbers: List[int],
+    ) -> List[int]:
         """選択したP変数を保存先に応じて順次クリアする。"""
-        completed: list[int] = []
+        completed: List[int] = []
         for number in numbers:
             self._model.clear_number(number)
             completed.append(number)
@@ -133,7 +133,7 @@ class TeachingController:
 
     def delete_numbers(
         self,
-        numbers: list[int],
+        numbers: List[int],
     ) -> None:
         """一覧から削除する。JSON管理ではファイルにも反映する。"""
         self._model.delete_numbers(numbers)
