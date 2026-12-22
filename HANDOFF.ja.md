@@ -138,3 +138,12 @@ SUSANOO の DeviceClass はサーバー側で装置処理を実装し、DeviceSe
 - cobotta2 `195e67a` のパッケージと資料。主な根拠は `config.py`、`server_fastapi/__init__.py`、`clients/sync_cobotta_client.py`、`spec_ctrl.py`、`cobotta_ctrl.py`、b-CAP と ORiN2 バックエンド。 [ソース](../cobotta2/src/cobotta2/) · [資料](../cobotta2/docs/)
 - UR `831e102` と作業ツリーの差分。主な根拠は `run_server.py`、`client_sample.py`、`server.py`、`config.py`、`server_fastapi/`、`ur_ctrl.py`、`ur_rtde.py` と座標・変数の資料。 [起動例](../ur/examples/) · [FastAPI 実装](../ur/src/ur/server_fastapi/) · [日本語資料](../ur/docs/ja/)
 - Ohara Lab `1b2762e` と作業ツリーの日本語 SUSANOO 資料。装置 API、公開経路、クライアント選択の役割を照合しました。 [索引](../ohara-lab-su/index.md) · [DeviceProxy Factory](../ohara-lab-su/ja/susanoo/susanoo_device_proxy_factory.md) · [UR の ese774 実装例](../ohara-lab-su/ja/susanoo/susanoo_ese774_examples.md)
+
+## インストール済みの配布版を確認する
+
+<!-- modified by K.NAKADA (kengo.nakada@gmail.com,kengo.nakada@mat.shimane-u.ac.jp) -->
+
+`teaching_manager.__version__` と `teaching_manager.version` の `version()` は、
+導入済みの `teaching-manager` の配布メタデータから版を返す。版番号は
+`pyproject.toml` の `[project].version` で管理する。配布メタデータが
+見つからないソースツリーでは `None` を返す。
