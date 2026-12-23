@@ -1,5 +1,7 @@
 # Teaching Manager
 
+<!-- modified by K.NAKADA (kengo.nakada@gmail.com,kengo.nakada@mat.shimane-u.ac.jp) -->
+
 [![en](https://img.shields.io/badge/lang-en-red.svg)](https://github.com/ohara-lab-su/teaching_manager/blob/main/README.md)
 [![ja](https://img.shields.io/badge/lang-ja-yellow.svg)](https://github.com/ohara-lab-su/teaching_manager/blob/main/README.ja.md)
 
@@ -15,15 +17,16 @@
 pip install teaching-manager
 ```
 
-## Design of the 0.2 series
+## Teaching-point ownership
 
-Teaching Manager is a Python package for teaching P numbers that experiments can use with the same meaning. In the bundled UR example in 0.1.4, the server supplied the current pose and the GUI kept a separate file of taught points. Version 0.2.0 moved the example to a shared controller that owns the points used by both the GUI and experiments. This change in data ownership and device connection lifecycles is why the project moved from the 0.1 series to 0.2.
+The controller selected at startup manages the taught points shared by
+the GUI and experiment programs.
 
 - **Server and client**. The server uses its startup configuration to manage the points. The GUI calls the same operations through a synchronous DeviceProxy.
 - **Local DeviceClass**. The launcher creates the controller, which uses its own configuration to perform the same teaching operations.
 - **GUI-owned storage**. Set `json_file` at startup or choose a folder the first time you save. Python users can also use `RobotVarManager` independently of the GUI.
 
-Version 0.2.1 saves to the controller's configured JSON and displays its absolute path in the GUI. TM's `TeachingData` provides the teaching implementation and manages storage for controllers that embed it. On UR, for example, `move("P10")` reads the point taught on that same `UrCtrl`. The bundled COBOTTA examples retain device-side P variables and exit-time JSON saving. [Overview and architecture](docs/en/overview.md) · [Teaching-point storage](docs/en/storage.md)
+The GUI saves to the controller's configured JSON and displays its absolute path in the GUI. TM's `TeachingData` provides the teaching implementation and manages storage for controllers that embed it. On UR, for example, `move("P10")` reads the point taught on that same `UrCtrl`. The bundled COBOTTA examples retain device-side P variables and exit-time JSON saving. [Overview and architecture](docs/en/overview.md) · [Teaching-point storage](docs/en/storage.md)
 
 ## Launch
 
