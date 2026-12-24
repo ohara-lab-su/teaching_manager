@@ -52,3 +52,7 @@ PagesはSphinxで生成し、`RobotVarManager`、`TeachingModel`、`TeachingCont
 を書き込みます。Cobottaの「一覧削除」は実機値を削除しません。空き番号への自動ティーチングは未実装です。実機書き込みは終了時の「保存しない」では元に戻りません。
 
 [変更履歴](CHANGELOG.ja.md)
+
+## 作者
+
+K.NAKADA (kengo.nakada@gmail.com,kengo.nakada@mat.shimane-u.ac.jp)
