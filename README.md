@@ -53,3 +53,7 @@ variable. Automatic teaching to an unused P number is not implemented. Discardin
 already performed.
 
 [Changelog](CHANGELOG.md)
+
+## Author
+
+K.NAKADA (kengo.nakada@gmail.com,kengo.nakada@mat.shimane-u.ac.jp)
