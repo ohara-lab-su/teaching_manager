@@ -1,32 +1,38 @@
-# Python API reference (generated from docstrings)
+# Python API reference
 
-Sphinx autodoc generates the method and property lists from the source code.
+Use `RobotVarManager` to save and load teaching points.
+`TeachingController` handles actions from the window, and
+`TeachingModel` manages robot state.
 
 ## RobotVarManager
 
-```{automodule} teaching_manager.robot_var_manager
-:members:
-:undoc-members:
-:show-inheritance:
+```{eval-rst}
+.. automodule:: teaching_manager.robot_var_manager
+   :members:
+   :undoc-members:
+   :show-inheritance:
 ```
 
 ## TeachingModel
 
-```{automodule} teaching_manager.teaching_model
-:members:
-:show-inheritance:
+```{eval-rst}
+.. automodule:: teaching_manager.teaching_model
+   :members:
+   :show-inheritance:
 ```
 
 ## TeachingController
 
-```{automodule} teaching_manager.teaching_controller
-:members:
-:show-inheritance:
+```{eval-rst}
+.. automodule:: teaching_manager.teaching_controller
+   :members:
+   :show-inheritance:
 ```
 
 ## GUI launch and window
 
-```{automodule} teaching_manager.teaching_gui
-:members: run_teaching_gui, TeachingWindow
-:show-inheritance:
+```{eval-rst}
+.. automodule:: teaching_manager.teaching_gui
+   :members: run_teaching_gui, TeachingWindow
+   :show-inheritance:
 ```
